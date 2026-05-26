@@ -895,8 +895,11 @@ function loadData(){try{var saved=localStorage.getItem('basalte_data');if(saved)
 function saveData(){
   localStorage.setItem('basalte_data',JSON.stringify(DATA));
   if(window._fbReady&&window._fbDb){
+    window._fbSaving=true;
     var cleanData=JSON.parse(JSON.stringify(DATA,function(k,v){return v===undefined?null:v;}));
-    window._fbDb.ref('data').set(cleanData).catch(function(e){console.warn(e);});
+    window._fbDb.ref('data').set(cleanData).catch(function(e){console.warn(e);}).finally(function(){
+      setTimeout(function(){window._fbSaving=false;},2000);
+    });
     var now=new Date();
     var _u=window._fbCurrentUser||'inconnu';
     var j=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
@@ -3042,8 +3045,18 @@ function exportPlanningPDF(){
       if(n&&Array.isArray(n))localStorage.setItem('basalte_notes',JSON.stringify(n));
       db.ref('data').on('value',function(snap){
         if(!window._fbReady)return;
+        if(window._fbSaving)return;
         var d=snap.val();
-        if(d&&d.employes){DATA=d;localStorage.setItem('basalte_data',JSON.stringify(DATA));if(typeof renderSection==='function'&&typeof currentSection!=='undefined')renderSection(currentSection);}
+        if(d&&d.employes){
+          // Nettoyer les nulls Firebase → undefined
+          DATA=JSON.parse(JSON.stringify(d,function(k,v){return v===null?undefined:v;}));
+          // Mais garder les champs racine importants
+          if(!DATA.employes)DATA.employes=[];
+          if(!DATA.conges)DATA.conges=[];
+          if(!DATA.slots)DATA.slots=[];
+          localStorage.setItem('basalte_data',JSON.stringify(DATA));
+          if(typeof renderSection==='function'&&typeof currentSection!=='undefined')renderSection(currentSection);
+        }
       });
       // Charger et écouter tous les docs employés
       window._fbDocsCache={};
