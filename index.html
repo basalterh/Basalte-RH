@@ -394,6 +394,7 @@ tr:last-child td{border-bottom:none;}
     </header>
     <div id="content">
       <div id="section-dashboard" class="section active">
+        <div id="todo-card" style="display:none;margin-bottom:16px;"></div>
         <!-- LIGNE 1 : Effectifs + Échéances -->
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
 
@@ -2018,16 +2019,26 @@ new MutationObserver(later).observe(document.body,{childList:true,subtree:true})
 setInterval(all,1500);all();})();
 
 /* ===== Pastilles « à traiter » (menu du bas) : calculées sur les données, elles disparaissent seulement quand c'est traité ===== */
-function computeToTreat(){var t=today(),t7=addDays(t,7),t1=addDays(t,1);var c={employes:0,conges:0,pensebete:0,calendrier:0};
-  (DATA.employes||[]).forEach(function(e){var fe=finEtat(e,t);if(fe==='atraiter'||fe==='sortie_proc')c.employes++;else if(fe==='actif'&&e.sortie&&e.sortie<=t7&&!e.finDecision)c.employes++;if(e.entree&&e.entree>=t&&e.entree<=t7)c.employes++;});
-  (DATA.conges||[]).forEach(function(g){if(g.statut==='En attente'&&g.end>=t)c.conges++;});
-  try{loadNotes().forEach(function(n){if(!n.done&&n.deadline&&n.deadline<=t)c.pensebete++;});}catch(e){}
-  (DATA.events||[]).forEach(function(ev){if(ev.startDate&&ev.startDate>=t&&ev.startDate<=t1)c.calendrier++;});
+function computeToTreat(){var t=today(),t7=addDays(t,7),t1=addDays(t,1);var c={employes:0,conges:0,pensebete:0,calendrier:0,items:[]};
+  function dj(d){var n=Math.round((new Date(d+'T00:00:00')-new Date(t+'T00:00:00'))/86400000);return n===0?"aujourd'hui":n===1?'demain':'dans '+n+' j';}
+  function nm(e){return (e.nom||'')+' '+(e.prenom||'');}
+  function add(k,col,txt,sub,fn){c.items.push({k:k,col:col,txt:txt,sub:sub,fn:fn});}
+  (DATA.employes||[]).forEach(function(e){var fe=finEtat(e,t),id=e.id;
+    if(fe==='atraiter'){c.employes++;add('employes','#ff7f7f',nm(e),'Fin de contrat passée le '+fmt(e.sortie)+' — décision à prendre',"openFinContrat('"+id+"')");}
+    else if(fe==='sortie_proc'){c.employes++;add('employes','#ff7f7f',nm(e),'Sortie confirmée — procédure de sortie à faire',"openFinContrat('"+id+"')");}
+    else if(fe==='actif'&&e.sortie&&e.sortie<=t7&&!e.finDecision){c.employes++;add('employes','#ffb950',nm(e),'Fin de contrat le '+fmt(e.sortie)+' ('+dj(e.sortie)+') — renouveler ou sortie ?',"openFinContrat('"+id+"')");}
+    if(e.entree&&e.entree>=t&&e.entree<=t7){c.employes++;add('employes','#6ddc82',nm(e),'Entrée le '+fmt(e.entree)+' ('+dj(e.entree)+')',"openModalEmp('"+id+"')");}});
+  (DATA.conges||[]).forEach(function(g){if(g.statut==='En attente'&&g.end>=t){c.conges++;var e=getEmp(g.empId);add('conges','#ffb950',e?nm(e):'Congé','Demande de congé en attente : '+fmt(g.start)+' → '+fmt(g.end),"navTo('conges')");}});
+  try{loadNotes().forEach(function(n){if(!n.done&&n.deadline&&n.deadline<=t){c.pensebete++;add('pensebete',n.deadline<t?'#ff7f7f':'#ffb950',n.title||n.content||'Note',(n.type==='todolist'?'Todolist':'Pense-bête')+' — échéance '+(n.deadline<t?'dépassée ('+fmt(n.deadline)+')':"aujourd'hui"),"navTo('pensebete')");}});}catch(e){}
+  (DATA.events||[]).forEach(function(ev){if(ev.startDate&&ev.startDate>=t&&ev.startDate<=t1){c.calendrier++;add('calendrier','#6ec9ff',ev.title||'Événement','Événement '+dj(ev.startDate),"navTo('calendrier')");}});
   c.plus=c.pensebete+c.calendrier;c.dashboard=c.employes+c.conges+c.plus;return c;}
+function renderTodoCard(c){var el=document.getElementById('todo-card');if(!el)return;if(!c.items.length){el.style.display='none';el.innerHTML='';return;}
+  el.style.display='block';el.innerHTML='<div class="card" style="border-color:rgba(255,127,127,0.45);padding:14px 16px;"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><span style="font-weight:700;font-size:14px;color:#ff8f8f;">À traiter</span><span class="nav-badge on" style="position:static;border:none;">'+c.items.length+'</span><span style="flex:1"></span><span style="font-size:11px;color:var(--text2);">Ce qui compte dans les pastilles</span></div>'
+   +c.items.map(function(i){return '<div onclick="'+i.fn+'" style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid rgba(45,55,72,0.6);cursor:pointer;"><span style="width:9px;height:9px;border-radius:50%;background:'+i.col+';margin-top:5px;flex:none;"></span><div style="flex:1;min-width:0;"><div style="font-weight:600;font-size:13px;">'+i.txt+'</div><div style="font-size:12px;color:var(--text2);">'+i.sub+'</div></div><span style="color:var(--text2);">›</span></div>';}).join('')+'</div>';}
 function updateBadges(){if(!window.DATA||!DATA.employes)return;var c;try{c=computeToTreat();}catch(e){return;}
   function set(sel,n,host){var el=document.querySelector(sel);if(!el)return;var b=el.querySelector('.nav-badge');if(!b){b=document.createElement('span');b.className='nav-badge';(host?el.querySelector(host):el).appendChild(b);}b.textContent=n>99?'99+':n;b.classList.toggle('on',n>0);}
   set('#bottomnav [data-section="dashboard"]',c.dashboard,'.nav-icon');set('#bottomnav [data-section="employes"]',c.employes,'.nav-icon');set('#bottomnav [data-section="conges"]',c.conges,'.nav-icon');set('#nav-more',c.plus,'.nav-icon');
-  set('#more-sheet [data-section="calendrier"]',c.calendrier);set('#more-sheet [data-section="pensebete"]',c.pensebete);}
+  renderTodoCard(c);set('#more-sheet [data-section="calendrier"]',c.calendrier);set('#more-sheet [data-section="pensebete"]',c.pensebete);}
 setInterval(updateBadges,2500);
 function toggleMore(open){var sh=document.getElementById('more-sheet'),bd=document.getElementById('more-backdrop');if(open===undefined)open=!sh.classList.contains('open');sh.classList.toggle('open',open);bd.classList.toggle('open',open);document.getElementById('nav-more').classList.toggle('open',open);}
 document.getElementById('nav-more').addEventListener('click',function(){toggleMore();});
