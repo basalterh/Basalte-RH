@@ -212,6 +212,10 @@ tr:last-child td{border-bottom:none;}
 @media(max-width:640px){.form-row{grid-template-columns:1fr;}.form-row.triple{grid-template-columns:1fr 1fr;}#content{padding:16px;}.stats-grid{grid-template-columns:1fr 1fr;}}
 
 
+.nav-icon{position:relative;}
+.nav-badge{position:absolute;top:-10px;right:-17px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ff7f7f;color:#0a0e14;font-size:11px;font-weight:800;line-height:1;display:none;align-items:center;justify-content:center;border:2px solid var(--surface);box-sizing:content-box;}
+.nav-badge.on{display:flex;}
+#more-sheet .sheet-item .nav-badge{position:static;margin-left:auto;border:none;min-width:22px;height:22px;font-size:12px;box-sizing:border-box;}
 /* ===== Indicateur de défilement horizontal (fondu sur le bord) ===== */
 .hs-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 44px),transparent);}
 .hs-l{-webkit-mask-image:linear-gradient(to right,transparent,#000 44px);mask-image:linear-gradient(to right,transparent,#000 44px);}
@@ -2012,10 +2016,23 @@ document.addEventListener('scroll',function(e){var t=e.target;if(t&&t.matches&&t
 window.addEventListener('resize',later);
 new MutationObserver(later).observe(document.body,{childList:true,subtree:true});
 setInterval(all,1500);all();})();
+
+/* ===== Pastilles « à traiter » (menu du bas) : calculées sur les données, elles disparaissent seulement quand c'est traité ===== */
+function computeToTreat(){var t=today(),t7=addDays(t,7),t1=addDays(t,1);var c={employes:0,conges:0,pensebete:0,calendrier:0};
+  (DATA.employes||[]).forEach(function(e){var fe=finEtat(e,t);if(fe==='atraiter'||fe==='sortie_proc')c.employes++;else if(fe==='actif'&&e.sortie&&e.sortie<=t7&&!e.finDecision)c.employes++;if(e.entree&&e.entree>=t&&e.entree<=t7)c.employes++;});
+  (DATA.conges||[]).forEach(function(g){if(g.statut==='En attente'&&g.end>=t)c.conges++;});
+  try{loadNotes().forEach(function(n){if(!n.done&&n.deadline&&n.deadline<=t)c.pensebete++;});}catch(e){}
+  (DATA.events||[]).forEach(function(ev){if(ev.startDate&&ev.startDate>=t&&ev.startDate<=t1)c.calendrier++;});
+  c.plus=c.pensebete+c.calendrier;c.dashboard=c.employes+c.conges+c.plus;return c;}
+function updateBadges(){if(!window.DATA||!DATA.employes)return;var c;try{c=computeToTreat();}catch(e){return;}
+  function set(sel,n,host){var el=document.querySelector(sel);if(!el)return;var b=el.querySelector('.nav-badge');if(!b){b=document.createElement('span');b.className='nav-badge';(host?el.querySelector(host):el).appendChild(b);}b.textContent=n>99?'99+':n;b.classList.toggle('on',n>0);}
+  set('#bottomnav [data-section="dashboard"]',c.dashboard,'.nav-icon');set('#bottomnav [data-section="employes"]',c.employes,'.nav-icon');set('#bottomnav [data-section="conges"]',c.conges,'.nav-icon');set('#nav-more',c.plus,'.nav-icon');
+  set('#more-sheet [data-section="calendrier"]',c.calendrier);set('#more-sheet [data-section="pensebete"]',c.pensebete);}
+setInterval(updateBadges,2500);
 function toggleMore(open){var sh=document.getElementById('more-sheet'),bd=document.getElementById('more-backdrop');if(open===undefined)open=!sh.classList.contains('open');sh.classList.toggle('open',open);bd.classList.toggle('open',open);document.getElementById('nav-more').classList.toggle('open',open);}
 document.getElementById('nav-more').addEventListener('click',function(){toggleMore();});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')toggleMore(false);if((e.key==='Enter'||e.key===' ')&&e.target.classList&&(e.target.classList.contains('nav-item')||e.target.id==='nav-more')){e.preventDefault();e.target.click();}});
-(function(){var _nav=navTo;var MORE=['recap-contrats','calendrier','pensebete'];navTo=function(sec){_nav(sec);toggleMore(false);if(window.innerWidth<=720){var SH={employes:'Employés','recap-contrats':'Récap contrats',planning:'Planning',conges:'Congés'};if(SH[sec])document.getElementById('topbar-title').textContent=SH[sec];document.querySelectorAll('#topbar-actions .btn-primary').forEach(function(b){b.textContent=b.textContent.replace('Nouvel employé','Employé').replace('Créer un planning','Planning').replace('Poser un congé','Congé');});}document.getElementById('nav-more').classList.toggle('active',MORE.indexOf(sec)>=0);};})();
+(function(){var _nav=navTo;var MORE=['recap-contrats','calendrier','pensebete'];navTo=function(sec){_nav(sec);toggleMore(false);updateBadges();if(window.innerWidth<=720){var SH={employes:'Employés','recap-contrats':'Récap contrats',planning:'Planning',conges:'Congés'};if(SH[sec])document.getElementById('topbar-title').textContent=SH[sec];document.querySelectorAll('#topbar-actions .btn-primary').forEach(function(b){b.textContent=b.textContent.replace('Nouvel employé','Employé').replace('Créer un planning','Planning').replace('Poser un congé','Congé');});}document.getElementById('nav-more').classList.toggle('active',MORE.indexOf(sec)>=0);};})();
 document.querySelectorAll('.nav-item').forEach(function(item){item.addEventListener('click',function(){navTo(item.dataset.section);});});
 document.getElementById('plan-prev').addEventListener('click',function(){planWeekOffset--;});
 document.getElementById('plan-next').addEventListener('click',function(){planWeekOffset++;});
