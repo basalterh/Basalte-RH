@@ -519,7 +519,7 @@ tr:last-child td{border-bottom:none;}
       <div id="section-pensebete" class="section">
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
           <button class="btn btn-primary" onclick="pbOpenNote()">+ Ajouter une note</button>
-          <button class="btn" onclick="pbtOpen()" style="border:1px solid var(--accent);color:var(--accent);">☑ Créer une todolist</button>
+          <button class="btn btn-ghost" onclick="pbtOpen()" style="border-color:var(--accent);color:var(--accent);">+ Créer une todolist</button>
         </div>
         <div style="display:flex;flex-direction:column;gap:16px;">
           <div class="card" id="pb-note-card" style="display:none;max-width:680px;">
@@ -544,7 +544,7 @@ tr:last-child td{border-bottom:none;}
                 <div class="pb-color-dot" data-color="#8696a8" style="width:22px;height:22px;border-radius:50%;background:#8696a8;cursor:pointer;border:2px solid transparent;"></div>
               </div>
             </div>
-            <div style="display:flex;gap:8px;"><button class="btn btn-primary" id="btn-save-note" style="flex:1;">+ Ajouter la note</button><button class="btn" onclick="pbHideCards()">Annuler</button></div>
+            <div style="display:flex;gap:8px;"><button class="btn btn-primary" id="btn-save-note" style="flex:1;">+ Ajouter la note</button><button class="btn btn-ghost" onclick="pbHideCards()">Annuler</button></div>
           </div>
           <div class="card" id="pb-todo-card" style="display:none;max-width:860px;">
             <div class="card-title" id="pbt-head">Nouvelle todolist</div>
@@ -553,8 +553,8 @@ tr:last-child td{border-bottom:none;}
               <div class="form-group" style="margin:0;"><label class="form-label">Émetteur</label><input type="text" id="pbt-emetteur" class="form-input" placeholder="Votre nom…"></div>
             </div>
             <div id="pbt-rows" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;"></div>
-            <button class="btn btn-sm" onclick="pbtAddRow()" style="margin-bottom:14px;">+ Ajouter une tâche</button>
-            <div style="display:flex;gap:8px;"><button class="btn btn-primary" id="pbt-save" style="flex:1;" onclick="pbtSave()">Enregistrer la todolist</button><button class="btn" onclick="pbHideCards()">Annuler</button></div>
+            <button class="btn btn-ghost btn-sm" onclick="pbtAddRow()" style="margin-bottom:14px;">+ Ajouter une tâche</button>
+            <div style="display:flex;gap:8px;"><button class="btn btn-primary" id="pbt-save" style="flex:1;" onclick="pbtSave()">Enregistrer la todolist</button><button class="btn btn-ghost" onclick="pbHideCards()">Annuler</button></div>
           </div>
           <div style="flex:3;min-width:300px;">
             <div id="pb-notes-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;"></div>
@@ -1930,7 +1930,7 @@ function pbShowNoteCard(){document.getElementById('pb-todo-card').style.display=
 function pbtRowHtml(x){x=x||{};return '<div class="pbt-row" data-iid="'+pbEsc(x.id||genId())+'" data-done="'+(x.done?1:0)+'" data-by="'+pbEsc(x.doneBy||'')+'" data-at="'+(x.doneAt||0)+'" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);">'
   +'<button type="button" class="btn btn-icon btn-sm pbt-chk" onclick="pbtRowToggle(this)" title="Fait / à faire" style="width:30px;height:30px;'+(x.done?'color:#4ade80;border-color:#4ade80;':'')+'">'+(x.done?'✓':'')+'</button>'
   +'<div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:6px;"><input type="text" class="form-input pbt-text" placeholder="Tâche…" value="'+pbEsc(x.text)+'"><input type="text" class="form-input pbt-desc" placeholder="Description (facultatif)" value="'+pbEsc(x.desc)+'"></div>'
-  +'<div style="display:flex;flex-direction:column;gap:6px;"><input type="date" class="form-input pbt-date" title="Échéance (facultatif)" value="'+pbEsc(x.date)+'"><input type="text" class="form-input pbt-dest" placeholder="Destinataire (facultatif)" value="'+pbEsc(x.dest)+'"></div>'
+  +'<div style="flex:1;min-width:170px;display:flex;flex-direction:column;gap:6px;"><input type="date" class="form-input pbt-date" title="Échéance (facultatif)" value="'+pbEsc(x.date)+'"><input type="text" class="form-input pbt-dest" placeholder="Destinataire (facultatif)" value="'+pbEsc(x.dest)+'"></div>'
   +'<button type="button" class="btn btn-icon btn-danger btn-sm" onclick="this.closest(\'.pbt-row\').remove()" title="Retirer la tâche">✕</button></div>';}
 function pbtRowToggle(b){var r=b.closest('.pbt-row'),on=r.dataset.done!=='1';r.dataset.done=on?'1':'0';b.textContent=on?'✓':'';b.style.color=on?'#4ade80':'';b.style.borderColor=on?'#4ade80':'';if(on){r.dataset.by=window._fbCurrentUser||'';r.dataset.at=Date.now();}else{r.dataset.by='';r.dataset.at=0;}}
 function pbtAddRow(x){var w=document.getElementById('pbt-rows');w.insertAdjacentHTML('beforeend',pbtRowHtml(x));var t=w.lastElementChild.querySelector('.pbt-text');if(t)t.focus();}
