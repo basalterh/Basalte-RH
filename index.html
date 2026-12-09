@@ -279,6 +279,30 @@ tr:last-child td{border-bottom:none;}
   #cal-content>div[style*="repeat(7,minmax(0,1fr))"]{grid-template-columns:1fr!important;}
   #cal-content>div[style*="repeat(7,minmax(0,1fr))"]>div{height:auto!important;min-height:64px;}
   #cal-content>div[style*="repeat(4,1fr)"]{grid-template-columns:repeat(2,1fr)!important;gap:10px!important;}
+  /* congés */
+  #content{overflow-x:hidden;}
+  #section-conges .card{min-width:0;padding:12px;}
+  #section-conges .card>div:first-child,#section-conges .card>div:nth-child(1)>div:last-child{min-width:0;}
+  #section-conges .card>div[style*="flex-wrap:wrap"],#section-conges .card>div>div[style*="flex-wrap:wrap"]{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;}
+  #section-conges .card>div[style*="flex-wrap:wrap"]>*,#section-conges .card>div>div[style*="flex-wrap:wrap"]>*{flex:none;}
+  #section-conges .card>div[style*="justify-content:space-between"]{flex-direction:column;align-items:stretch!important;}
+  #section-conges .form-select{min-height:36px!important;font-size:13px!important;padding:4px 8px!important;}
+  .ec-scroll{overflow-x:auto;margin:0 -12px;padding:0 12px;-webkit-overflow-scrolling:touch;}
+  .ec-inner{min-width:760px;}
+  #section-conges .table-wrap{overflow:visible;}
+  #section-conges table,#section-conges tbody{display:block;}
+  #section-conges table thead{display:none;}
+  #conges-tbody tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:12px;margin-bottom:10px;background:var(--surface2);border:1px solid var(--border);border-radius:14px;}
+  #conges-tbody td{display:block;padding:0;border:none;font-size:13px;}
+  #conges-tbody td:nth-child(1){order:1;flex:1 1 55%;font-weight:600;font-size:14px;}
+  #conges-tbody td:nth-child(8){order:2;}
+  #conges-tbody td:nth-child(2){order:3;}
+  #conges-tbody td:nth-child(3){order:4;}
+  #conges-tbody td:nth-child(4){order:5;}#conges-tbody td:nth-child(4)::before{content:"→ ";color:var(--text2);}
+  #conges-tbody td:nth-child(5){order:6;font-weight:700;color:var(--accent);}
+  #conges-tbody td:nth-child(6){order:7;color:var(--text2);}
+  #conges-tbody td:nth-child(7){order:8;margin-left:auto;}
+  #conges-tbody td[colspan]{flex:1 1 100%;}
   #more-sheet{border-radius:22px 22px 0 0;}
   .modal-overlay{padding:0;align-items:flex-end;}
   .modal{max-width:100%;max-height:94dvh;border-radius:20px 20px 0 0;}
@@ -568,6 +592,7 @@ tr:last-child td{border-bottom:none;}
           </div>
           <!-- Alertes entrées en cours de mois -->
           <div id="credit-alerts" style="margin-bottom:8px;"></div>
+          <div class="ec-scroll"><div class="ec-inner">
           <!-- En-tête colonnes -->
                     <div id="ec-col-header" style="display:grid;grid-template-columns:1fr 16px 58px 16px 52px 52px 58px 8px 52px 52px 58px 8px 62px 8px 62px 44px;align-items:end;margin-bottom:4px;padding-bottom:6px;border-bottom:2px solid var(--border);gap:0;">
             <div></div>
@@ -603,6 +628,7 @@ tr:last-child td{border-bottom:none;}
             <div style="font-size:9px;color:var(--text2);text-align:right;display:flex;align-items:flex-end;justify-content:flex-end;height:46px;padding-bottom:4px;padding-right:2px;">Actions</div>
           </div>
 <div id="emp-conge-list"></div>
+          </div></div>
         </div>
       </div>
 
