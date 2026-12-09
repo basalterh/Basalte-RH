@@ -3203,24 +3203,24 @@ function exportPlanningPDF(){
 
 <style>
 #fb-overlay{position:fixed;inset:0;z-index:99999;background:#0a0e14;display:flex;align-items:center;justify-content:center;font-family:'DM Sans',sans-serif;}
-#fb-input{width:100%;background:#1a212e;border:1px solid #1e3535;color:#f0f4f8;padding:12px 14px;font-size:14px;font-family:'DM Sans',sans-serif;outline:none;box-sizing:border-box;}
+#fb-input{width:100%;background:#1a212e;border:1px solid #1e3535;color:#f0f4f8;padding:12px 14px;font-size:16px;font-family:'DM Sans',sans-serif;outline:none;box-sizing:border-box;}
 #fb-input:focus{border-color:#00d2ca;}
 #fb-btn-conn{width:100%;background:#00d2ca;color:#0a0e14;border:none;padding:14px;font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;cursor:pointer;font-family:'DM Sans',sans-serif;}
 #fb-btn-conn:hover{background:#00e8e0;}
 #fb-btn-conn:disabled{opacity:0.5;cursor:default;}
 </style>
 <div id="fb-overlay">
-  <div style="background:#121820;border:1px solid #1e3535;padding:48px 40px;width:380px;position:relative;box-shadow:0 40px 80px rgba(0,0,0,0.6);">
+  <div style="background:#121820;border:1px solid #1e3535;padding:40px 24px;width:min(380px,calc(100vw - 24px));position:relative;box-shadow:0 40px 80px rgba(0,0,0,0.6);">
     <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#00d2ca,#00e8e0,#00d2ca);"></div>
     <div style="font-size:10px;font-weight:700;letter-spacing:4px;color:#00d2ca;text-transform:uppercase;margin-bottom:6px;">Basalte Evolution</div>
     <div style="font-size:26px;font-weight:700;color:#f0f4f8;margin-bottom:36px;">Espace <span style="color:#00d2ca;">RH</span></div>
     <div style="margin-bottom:16px;">
       <div style="font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#8696a8;margin-bottom:6px;">Email</div>
-      <input id="fb-em" type="email" placeholder="prenom.nom@basalte.com" style="width:100%;background:#1a212e;border:1px solid #1e3535;color:#f0f4f8;padding:12px 14px;font-size:14px;font-family:'DM Sans',sans-serif;outline:none;box-sizing:border-box;">
+      <input id="fb-em" type="email" placeholder="prenom.nom@basalte.com" style="width:100%;background:#1a212e;border:1px solid #1e3535;color:#f0f4f8;padding:12px 14px;font-size:16px;font-family:'DM Sans',sans-serif;outline:none;box-sizing:border-box;">
     </div>
     <div style="margin-bottom:20px;">
       <div style="font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#8696a8;margin-bottom:6px;">Mot de passe</div>
-      <input id="fb-pw" type="password" placeholder="••••••••" style="width:100%;background:#1a212e;border:1px solid #1e3535;color:#f0f4f8;padding:12px 14px;font-size:14px;font-family:'DM Sans',sans-serif;outline:none;box-sizing:border-box;">
+      <input id="fb-pw" type="password" placeholder="••••••••" style="width:100%;background:#1a212e;border:1px solid #1e3535;color:#f0f4f8;padding:12px 14px;font-size:16px;font-family:'DM Sans',sans-serif;outline:none;box-sizing:border-box;">
     </div>
     <button id="fb-btn-conn">Connexion</button>
     <div id="fb-err" style="color:#ff7f7f;font-size:12px;margin-top:12px;min-height:16px;"></div>
@@ -3325,6 +3325,7 @@ function exportPlanningPDF(){
         else if(el) el.textContent='Aucune modification enregistree';
       });
       document.getElementById('fb-overlay').style.display='none';
+      try{document.activeElement&&document.activeElement.blur();window.scrollTo(0,0);}catch(e){}
       if(appEl){appEl.style.opacity='1';appEl.style.pointerEvents='auto';}
     }).catch(function(e){
       console.error(e);
