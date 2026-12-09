@@ -1943,6 +1943,7 @@ document.getElementById('conge-filter-statut').addEventListener('change',renderC
 function closeModal(id){document.getElementById(id).classList.remove('active');}
 function attachCloseListeners(){document.querySelectorAll('[data-close]').forEach(function(btn){btn.onclick=function(){closeModal(this.getAttribute('data-close'));};});}
 attachCloseListeners();
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-close]');if(b)closeModal(b.getAttribute('data-close'));});
 document.querySelectorAll('.modal-overlay').forEach(function(overlay){overlay.addEventListener('click',function(e){if(e.target===this)this.classList.remove('active');});});
 function toggleMore(open){var sh=document.getElementById('more-sheet'),bd=document.getElementById('more-backdrop');if(open===undefined)open=!sh.classList.contains('open');sh.classList.toggle('open',open);bd.classList.toggle('open',open);document.getElementById('nav-more').classList.toggle('open',open);}
 document.getElementById('nav-more').addEventListener('click',function(){toggleMore();});
