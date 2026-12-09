@@ -824,6 +824,7 @@ tr:last-child td{border-bottom:none;}
           <div class="form-group"><label class="form-label">Ancienneté (auto)</label><input type="text" id="emp-anciennete" class="form-input" readonly placeholder="—" style="color:var(--accent);"></div>
           <div class="form-group"><label class="form-label">Date de sortie</label><input type="date" id="emp-sortie" class="form-input"></div>
         </div>
+        <div id="emp-fin-box" style="display:none;margin-bottom:14px;"></div>
         <div class="form-row">
           <div class="form-group"><label class="form-label">Type de contrat</label><select id="emp-contrat" class="form-select"><option value="CDI">CDI</option><option value="CDD">CDD</option><option value="Autre">Autre</option></select></div>
           <div class="form-group" id="emp-cdd-count-group" style="display:none;"><label class="form-label">Nb contrats précédents</label><select id="emp-contractCount" class="form-select"><option value="0">1er contrat</option><option value="1">2e contrat</option><option value="2">3e contrat</option><option value="3">4e contrat</option><option value="4">5e contrat</option></select></div>
@@ -1070,7 +1071,13 @@ function todayDate(){return new Date();}
 function addDays(d,n){var x=new Date(d+'T00:00:00');x.setDate(x.getDate()+n);return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate());}
 function daysFromNow(d){return Math.round((new Date(d+'T00:00:00')-todayDate())/(1000*86400));}
 function getEmp(id){return DATA.employes.find(function(e){return e.id===id;});}
-function getActiveEmployes(){var t=today();return DATA.employes.filter(function(e){return !e.sortie||e.sortie>=t;});}
+/* ===== Fin de contrat : état décisionnel =====
+ actif | atraiter (date de fin passée, décision pas prise) | sortie_proc (sortie confirmée, procédure à faire) | sortie_faite
+ Les anciennes sorties (> 60 jours, sans décision enregistrée) sont considérées comme terminées. */
+function finEtat(e,t){t=t||today();if(!e.sortie||e.sortie>=t)return 'actif';if(e.finDecision==='ouvert')return 'atraiter';if(e.finDecision==='sortie')return e.procSortie?'sortie_faite':'sortie_proc';var d=(new Date(t+'T00:00:00')-new Date(e.sortie+'T00:00:00'))/86400000;return d>60?'sortie_faite':'atraiter';}
+function isActifEmp(e,t){var s=finEtat(e,t);return s==='actif'||s==='atraiter';}
+function finBadge(e,t){var s=finEtat(e,t);if(s==='actif')return{l:'Actif',c:'#6ddc82',b:'rgba(109,220,130,0.15)'};if(s==='atraiter')return{l:'Fin de contrat à traiter',c:'#ffb950',b:'rgba(255,185,80,0.15)'};if(s==='sortie_proc')return{l:'Procédure de sortie',c:'#ffb950',b:'rgba(255,185,80,0.15)'};return{l:'Inactif',c:'#ff8f8f',b:'rgba(255,143,143,0.15)'};}
+function getActiveEmployes(){var t=today();return DATA.employes.filter(function(e){return isActifEmp(e,t);});}
 function getSiteName(k){return(DATA.sites[k]&&DATA.sites[k].name)||k;}
 function getSiteColor(k){return(DATA.sites[k]&&DATA.sites[k].color)||'#5dd9d3';}
 function getSiteBadge(k){var n=getSiteName(k),c=getSiteColor(k);return `<span class="badge" style="background:${c}22;color:${c};">${n}</span>`;}
@@ -1271,6 +1278,19 @@ function renderAlertesDash(){
     }
   });
 
+  // Fins de contrat à traiter (date passée sans décision) + procédures de sortie à finaliser
+  DATA.employes.forEach(function(e){
+    var fe=finEtat(e,t);if(fe!=='atraiter'&&fe!=='sortie_proc')return;
+    var late=fe==='atraiter';
+    allAlerts.push({date:'0000-'+(e.sortie||''),html:
+      '<div class="alert-item" style="background:rgba(255,127,127,0.1);border-color:rgba(255,127,127,0.45);padding:8px 12px;">'
+      +'<span style="width:10px;height:10px;border-radius:50%;background:#ff7f7f;flex-shrink:0;margin-top:3px;"></span>'
+      +'<div class="alert-text" style="flex:1;"><p style="color:#ff8f8f;font-weight:600;font-size:12px;">'+(late?'⚠ Fin de contrat passée — décision à prendre':'⚠ Procédure de sortie à finaliser')+' : '+e.nom+' '+e.prenom+'</p>'
+      +'<span style="font-size:11px;color:var(--text2);">'+(e.contrat||'')+' · fin le '+fmt(e.sortie)+(e.site?' · '+getSiteName(e.site):'')+'</span>'
+      +'<div style="display:flex;gap:6px;margin-top:6px;"><button onclick="event.stopPropagation();openFinContrat(\''+e.id+'\');" style="padding:5px 12px;background:rgba(255,127,127,0.18);border:1px solid rgba(255,127,127,0.5);color:#ff8f8f;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">Traiter</button></div>'
+      +'</div></div>'});
+  });
+
   // Sorties à venir (< 31j)
   DATA.employes.forEach(function(e){
     if(e.sortie&&e.sortie>=t&&e.sortie<=t31){
@@ -1468,7 +1488,7 @@ function updateSortArrows() {
   });
 }
 
-function renderEmployes(){var fs=document.getElementById('filter-site');fs.innerHTML='<option value="">Tous les sites</option>'+Object.entries(DATA.sites).map(function(e){return '<option value="'+e[0]+'">'+e[1].name+'</option>';}).join('');fs.value=empFilters.site;var postes=[];DATA.employes.forEach(function(e){if(e.fonctions&&e.fonctions.length){e.fonctions.forEach(function(f){if(f.label&&postes.indexOf(f.label)<0)postes.push(f.label);});}else if(e.poste&&postes.indexOf(e.poste)<0){postes.push(e.poste);}});postes.sort();var fp=document.getElementById('filter-poste');fp.innerHTML='<option value="">Tous les postes</option>'+postes.map(function(p){return '<option value="'+p+'"'+(empFilters.poste===p?' selected':'')+'>'+p+'</option>';}).join('');fp.value=empFilters.poste;var tbody=document.getElementById('emp-tbody');var t=today();var list=DATA.employes.slice();if(empFilters.search){var q=empFilters.search.toLowerCase();list=list.filter(function(e){return(e.prenom+' '+e.nom).toLowerCase().indexOf(q)>=0;});}if(empFilters.contrat&&empFilters.contrat!=='all')list=list.filter(function(e){return e.contrat===empFilters.contrat;});if(empFilters.site)list=list.filter(function(e){var sites=e.sites&&e.sites.length?e.sites:[e.site];return sites.indexOf(empFilters.site)>=0;});if(empFilters.poste)list=list.filter(function(e){var postes=(e.fonctions&&e.fonctions.length)?e.fonctions.map(function(f){return f.label;}):(e.poste?[e.poste]:[]);return postes.some(function(p){return p&&p.toLowerCase().indexOf(empFilters.poste.toLowerCase())>=0;});});if(empFilters.actif==='actif')list=list.filter(function(e){return!e.sortie||e.sortie>=t;});if(empFilters.actif==='inactif')list=list.filter(function(e){return e.sortie&&e.sortie<t;});list=sortEmployes(list);updateSortArrows();if(!list.length){tbody.innerHTML='<tr><td colspan="12"><div class="empty-state"><div class="empty-state-icon">👥</div><p>Aucun employé trouvé</p></div></td></tr>';return;}var html='';list.forEach(function(e){var anc=calcAnciennete(e.entree);var dateEnd=e.sortie?fmt(e.sortie):(e.contrat!=='CDI'&&e.renouvellement?fmt(e.renouvellement):'—');var heures=e.heuresSem||e.heures||'—';var salaire=e.salaireNet?(e.salaireNet.toLocaleString()+'€'):(e.salaire?(e.salaire.toLocaleString()+'€'):'—');var isActif=!e.sortie||e.sortie>=t,sc=isActif?'#6ddc82':'#ff8f8f',sb=isActif?'rgba(109,220,130,0.15)':'rgba(255,143,143,0.15)';var pc=e.color||getSiteColor(e.site);html+='<tr><td style="padding:0;width:6px;"><div style="width:6px;height:100%;min-height:44px;background:'+pc+';border-radius:3px 0 0 3px;pointer-events:none;"></div></td>';var fonctionsColHtml='';if(e.fonctions&&e.fonctions.length>0){fonctionsColHtml=e.fonctions.filter(function(f){return f.label;}).map(function(f){return '<div style="white-space:nowrap;">'+f.label+' : <span style="color:var(--accent);font-weight:700;">'+(f.hours||'—')+'h</span></div>';}).join('');}else if(e.poste){fonctionsColHtml='<div>'+e.poste+'</div>';}html+='<td><div class="emp-cell">'+empAvatar(e)+'<div><div style="font-weight:600;">'+e.nom+' '+e.prenom+'</div></div></div></td>';html+='<td style="font-size:12px;line-height:1.8;">'+fonctionsColHtml+'</td>';var allSites=(e.sites&&e.sites.length?e.sites:[e.site]).map(function(s){return getSiteBadge(s);}).join(' ');html+='<td>'+getContratBadge(e.contrat,e.contractCount||0)+'</td><td style="white-space:normal;">'+allSites+'</td>';html+='<td style="font-size:12px;">'+fmt(e.entree)+'</td><td style="font-size:12px;">'+dateEnd+'</td>';html+='<td>'+heures+'h</td><td>'+salaire+'</td><td style="font-size:12px;">'+anc+'</td>';html+='<td><span style="background:'+sb+';color:'+sc+';border:1px solid '+sc+'44;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:600;">'+(isActif?'Actif':'Inactif')+'</span></td>';html+='<td><div style="display:flex;gap:4px;"><button class="btn btn-icon" data-emp-edit="'+e.id+'" title="Éditer">✎</button>';html+='<button class="btn btn-icon" data-emp-docs="'+e.id+'" title="Documents" style="color:var(--accent2);">📁</button>';html+='<button class="btn btn-icon btn-danger" data-emp-del="'+e.id+'" title="Supprimer">✕</button></div></td></tr>';});tbody.innerHTML=html;tbody.onclick=function(ev){var be=ev.target.closest('[data-emp-edit]'),bd=ev.target.closest('[data-emp-docs]'),bx=ev.target.closest('[data-emp-del]');if(be){openModalEmp(be.getAttribute('data-emp-edit'));return;}if(bd){openModalDocs(bd.getAttribute('data-emp-docs'));return;}if(bx){deleteEmp(bx.getAttribute('data-emp-del'));}};}
+function renderEmployes(){var fs=document.getElementById('filter-site');fs.innerHTML='<option value="">Tous les sites</option>'+Object.entries(DATA.sites).map(function(e){return '<option value="'+e[0]+'">'+e[1].name+'</option>';}).join('');fs.value=empFilters.site;var postes=[];DATA.employes.forEach(function(e){if(e.fonctions&&e.fonctions.length){e.fonctions.forEach(function(f){if(f.label&&postes.indexOf(f.label)<0)postes.push(f.label);});}else if(e.poste&&postes.indexOf(e.poste)<0){postes.push(e.poste);}});postes.sort();var fp=document.getElementById('filter-poste');fp.innerHTML='<option value="">Tous les postes</option>'+postes.map(function(p){return '<option value="'+p+'"'+(empFilters.poste===p?' selected':'')+'>'+p+'</option>';}).join('');fp.value=empFilters.poste;var tbody=document.getElementById('emp-tbody');var t=today();var list=DATA.employes.slice();if(empFilters.search){var q=empFilters.search.toLowerCase();list=list.filter(function(e){return(e.prenom+' '+e.nom).toLowerCase().indexOf(q)>=0;});}if(empFilters.contrat&&empFilters.contrat!=='all')list=list.filter(function(e){return e.contrat===empFilters.contrat;});if(empFilters.site)list=list.filter(function(e){var sites=e.sites&&e.sites.length?e.sites:[e.site];return sites.indexOf(empFilters.site)>=0;});if(empFilters.poste)list=list.filter(function(e){var postes=(e.fonctions&&e.fonctions.length)?e.fonctions.map(function(f){return f.label;}):(e.poste?[e.poste]:[]);return postes.some(function(p){return p&&p.toLowerCase().indexOf(empFilters.poste.toLowerCase())>=0;});});if(empFilters.actif==='actif')list=list.filter(function(e){return isActifEmp(e,t);});if(empFilters.actif==='inactif')list=list.filter(function(e){return !isActifEmp(e,t);});list=sortEmployes(list);updateSortArrows();if(!list.length){tbody.innerHTML='<tr><td colspan="12"><div class="empty-state"><div class="empty-state-icon">👥</div><p>Aucun employé trouvé</p></div></td></tr>';return;}var html='';list.forEach(function(e){var anc=calcAnciennete(e.entree);var dateEnd=e.sortie?fmt(e.sortie):(e.contrat!=='CDI'&&e.renouvellement?fmt(e.renouvellement):'—');var heures=e.heuresSem||e.heures||'—';var salaire=e.salaireNet?(e.salaireNet.toLocaleString()+'€'):(e.salaire?(e.salaire.toLocaleString()+'€'):'—');var isActif=isActifEmp(e,t),fb=finBadge(e,t),sc=fb.c,sb=fb.b;var pc=e.color||getSiteColor(e.site);html+='<tr><td style="padding:0;width:6px;"><div style="width:6px;height:100%;min-height:44px;background:'+pc+';border-radius:3px 0 0 3px;pointer-events:none;"></div></td>';var fonctionsColHtml='';if(e.fonctions&&e.fonctions.length>0){fonctionsColHtml=e.fonctions.filter(function(f){return f.label;}).map(function(f){return '<div style="white-space:nowrap;">'+f.label+' : <span style="color:var(--accent);font-weight:700;">'+(f.hours||'—')+'h</span></div>';}).join('');}else if(e.poste){fonctionsColHtml='<div>'+e.poste+'</div>';}html+='<td><div class="emp-cell">'+empAvatar(e)+'<div><div style="font-weight:600;">'+e.nom+' '+e.prenom+'</div></div></div></td>';html+='<td style="font-size:12px;line-height:1.8;">'+fonctionsColHtml+'</td>';var allSites=(e.sites&&e.sites.length?e.sites:[e.site]).map(function(s){return getSiteBadge(s);}).join(' ');html+='<td>'+getContratBadge(e.contrat,e.contractCount||0)+'</td><td style="white-space:normal;">'+allSites+'</td>';html+='<td style="font-size:12px;">'+fmt(e.entree)+'</td><td style="font-size:12px;">'+dateEnd+'</td>';html+='<td>'+heures+'h</td><td>'+salaire+'</td><td style="font-size:12px;">'+anc+'</td>';html+='<td><span style="background:'+sb+';color:'+sc+';border:1px solid '+sc+'44;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:600;">'+fb.l+'</span></td>';html+='<td><div style="display:flex;gap:4px;">'+(finEtat(e,t)==='atraiter'||finEtat(e,t)==='sortie_proc'?'<button class="btn btn-icon" data-emp-fin="'+e.id+'" title="Fin de contrat" style="color:#ffb950;border-color:#ffb950;">⚑</button>':'')+'<button class="btn btn-icon" data-emp-edit="'+e.id+'" title="Éditer">✎</button>';html+='<button class="btn btn-icon" data-emp-docs="'+e.id+'" title="Documents" style="color:var(--accent2);">📁</button>';html+='<button class="btn btn-icon btn-danger" data-emp-del="'+e.id+'" title="Supprimer">✕</button></div></td></tr>';});tbody.innerHTML=html;tbody.onclick=function(ev){var bf=ev.target.closest('[data-emp-fin]');if(bf){openFinContrat(bf.getAttribute('data-emp-fin'));return;}var be=ev.target.closest('[data-emp-edit]'),bd=ev.target.closest('[data-emp-docs]'),bx=ev.target.closest('[data-emp-del]');if(be){openModalEmp(be.getAttribute('data-emp-edit'));return;}if(bd){openModalDocs(bd.getAttribute('data-emp-docs'));return;}if(bx){deleteEmp(bx.getAttribute('data-emp-del'));}};}
 function deleteEmp(id){if(!confirm('Supprimer cet employé ?'))return;DATA.employes=DATA.employes.filter(function(e){return e.id!==id;});DATA.slots=DATA.slots.filter(function(s){return s.empId!==id;});DATA.conges=DATA.conges.filter(function(c){return c.empId!==id;});saveData();renderEmployes();showToast('Employé supprimé');}
 var DAYS_SHORT=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
 var DAYS_FULL=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
@@ -1551,7 +1571,7 @@ function renderCongesNCards(){
 function syncEmpConges(){
   if(!DATA.empConges) DATA.empConges=[];
   var t=today();
-  var actifs=DATA.employes.filter(function(e){return !e.sortie||e.sortie>=t;});
+  var actifs=DATA.employes.filter(function(e){return isActifEmp(e,t);});
   // Ajouter les manquants
   actifs.forEach(function(emp){
     var exists=DATA.empConges.find(function(e){
@@ -2181,7 +2201,7 @@ function empRenderFonctions(){var n=parseInt(document.getElementById('emp-nb-fon
 function empGetFonctions(){var n=parseInt(document.getElementById('emp-nb-fonctions').value)||1,result=[];for(var i=0;i<n;i++){var lbl=document.getElementById('emp-fn-label-'+i),hrs=document.getElementById('emp-fn-hours-'+i);if(lbl)result.push({label:lbl.value.trim(),hours:parseFloat((hrs&&hrs.value)||0)});}return result;}
 function empSetFonctions(arr){if(!arr||!arr.length)return;document.getElementById('emp-nb-fonctions').value=Math.min(5,arr.length);empRenderFonctions();arr.forEach(function(fn,i){var lbl=document.getElementById('emp-fn-label-'+i),hrs=document.getElementById('emp-fn-hours-'+i),disp=document.getElementById('emp-fn-disp-'+i);if(lbl)lbl.value=fn.label||'';if(hrs)hrs.value=fn.hours||'';if(disp&&fn.hours)disp.textContent=fn.hours+' h / semaine';});}
 function openModalEmp(id){var modal=document.getElementById('modal-emp');document.getElementById('modal-emp-title').textContent=id?'Modifier l\'employé':'Nouvel employé';document.getElementById('emp-conges-section').style.display='none';empInitColorPicker();if(id){var e=getEmp(id);if(!e)return;var color=e.color||'#5dd9d3';document.getElementById('emp-color-input').value=color;document.getElementById('emp-color-preview').style.background=color;document.getElementById('emp-id').value=e.id;document.getElementById('emp-nom').value=e.nom||'';document.getElementById('emp-prenom').value=e.prenom||'';document.getElementById('emp-birthdate').value=e.birthdate||'';document.getElementById('emp-age').value=calcAge(e.birthdate);document.getElementById('emp-photo').value=e.photo||'';document.getElementById('emp-email').value=e.email||'';document.getElementById('emp-phone').value=e.phone||'';document.getElementById('emp-adresse').value=e.adresse||'';document.getElementById('emp-entree').value=e.entree||'';document.getElementById('emp-anciennete').value=calcAnciennete(e.entree);document.getElementById('emp-sortie').value=e.sortie||'';var cv=e.contrat||'CDI',known=['CDI','CDD','Autre'];if(known.indexOf(cv)<0){document.getElementById('emp-contrat').value='Autre';document.getElementById('emp-contrat-autre').value=cv;document.getElementById('emp-contrat-autre-group').style.display='block';}else{document.getElementById('emp-contrat').value=cv;document.getElementById('emp-contrat-autre').value='';document.getElementById('emp-contrat-autre-group').style.display=cv==='Autre'?'block':'none';}document.getElementById('emp-cdd-count-group').style.display=e.contrat==='CDD'?'block':'none';document.getElementById('emp-contractCount').value=e.contractCount||0;empInitSiteBtns(e.sites&&e.sites.length?e.sites:[e.site||'site1']);document.getElementById('emp-site').value=e.site||'site1';document.getElementById('emp-heures').value=e.heures||151.67;document.getElementById('emp-heures-sem').value=e.heuresSem||35;document.getElementById('emp-nb-fonctions').value=Math.min(5,(e.fonctions&&e.fonctions.length)||1);empRenderFonctions();if(e.fonctions&&e.fonctions.length)empSetFonctions(e.fonctions);document.getElementById('emp-salaire-net').value=e.salaireNet||'';document.getElementById('emp-salaire').value=e.salaire||'';document.getElementById('emp-notes').value=e.notes||'';var yr=new Date().getFullYear();var ec=DATA.conges.filter(function(c){return c.empId===id&&c.start.indexOf(yr)===0;});if(ec.length){document.getElementById('emp-conges-section').style.display='block';var ch='';ec.forEach(function(c){ch+='<div class="emp-conge-row"><span style="flex:1;">'+c.type+'</span><span>'+fmt(c.start)+' → '+fmt(c.end)+'</span><span>'+getStatutBadge(c.statut)+'</span></div>';});document.getElementById('emp-conges-list').innerHTML=ch;}}else{document.getElementById('emp-id').value='';['emp-nom','emp-prenom','emp-birthdate','emp-age','emp-photo','emp-email','emp-phone','emp-adresse','emp-entree','emp-anciennete','emp-sortie','emp-notes','emp-contrat-autre'].forEach(function(f){var el=document.getElementById(f);if(el)el.value='';});document.getElementById('emp-color-input').value='#5dd9d3';document.getElementById('emp-color-preview').style.background='#5dd9d3';document.getElementById('emp-contrat').value='CDI';document.getElementById('emp-cdd-count-group').style.display='none';document.getElementById('emp-contrat-autre-group').style.display='none';document.getElementById('emp-contractCount').value=0;empInitSiteBtns(['site1']);document.getElementById('emp-heures').value=151.67;document.getElementById('emp-heures-sem').value=35;document.getElementById('emp-nb-fonctions').value=1;empRenderFonctions();document.getElementById('emp-salaire-net').value='';document.getElementById('emp-salaire').value='';}renderEmpDossier(id);modal.classList.add('active');}
-document.getElementById('btn-save-emp').addEventListener('click',function(){var nom=document.getElementById('emp-nom').value.trim(),prenom=document.getElementById('emp-prenom').value.trim();if(!nom||!prenom){showToast('Nom et Prénom obligatoires');return;}var id=document.getElementById('emp-id').value,fonctions=empGetFonctions(),sites=_empSelectedSites.slice();var cr=document.getElementById('emp-contrat').value,cf=cr==='Autre'?(document.getElementById('emp-contrat-autre').value.trim()||'Autre'):cr;var emp={id:id||genId(),color:document.getElementById('emp-color-input').value||'#5dd9d3',nom,prenom,birthdate:document.getElementById('emp-birthdate').value,age:calcAge(document.getElementById('emp-birthdate').value),photo:document.getElementById('emp-photo').value,email:document.getElementById('emp-email').value,phone:document.getElementById('emp-phone').value,adresse:document.getElementById('emp-adresse').value,entree:document.getElementById('emp-entree').value,sortie:document.getElementById('emp-sortie').value,contrat:cf,contractCount:parseInt(document.getElementById('emp-contractCount').value)||0,site:sites[0]||'site1',sites,heures:parseFloat(document.getElementById('emp-heures').value)||151.67,heuresSem:parseFloat(document.getElementById('emp-heures-sem').value)||35,fonctions,poste:fonctions.map(function(f){return f.label;}).filter(Boolean).join(', '),salaireNet:parseFloat(document.getElementById('emp-salaire-net').value)||0,salaire:parseFloat(document.getElementById('emp-salaire').value)||0,notes:document.getElementById('emp-notes').value};if(id){var idx2=DATA.employes.findIndex(function(e){return e.id===id;});if(idx2>=0)DATA.employes[idx2]=emp;}else DATA.employes.push(emp);saveData();closeModal('modal-emp');renderSection(currentSection);showToast(id?'Employé modifié ✓':'Employé ajouté ✓');});
+document.getElementById('btn-save-emp').addEventListener('click',function(){var nom=document.getElementById('emp-nom').value.trim(),prenom=document.getElementById('emp-prenom').value.trim();if(!nom||!prenom){showToast('Nom et Prénom obligatoires');return;}var id=document.getElementById('emp-id').value,fonctions=empGetFonctions(),sites=_empSelectedSites.slice();var cr=document.getElementById('emp-contrat').value,cf=cr==='Autre'?(document.getElementById('emp-contrat-autre').value.trim()||'Autre'):cr;var emp={id:id||genId(),color:document.getElementById('emp-color-input').value||'#5dd9d3',nom,prenom,birthdate:document.getElementById('emp-birthdate').value,age:calcAge(document.getElementById('emp-birthdate').value),photo:document.getElementById('emp-photo').value,email:document.getElementById('emp-email').value,phone:document.getElementById('emp-phone').value,adresse:document.getElementById('emp-adresse').value,entree:document.getElementById('emp-entree').value,sortie:document.getElementById('emp-sortie').value,contrat:cf,contractCount:parseInt(document.getElementById('emp-contractCount').value)||0,site:sites[0]||'site1',sites,heures:parseFloat(document.getElementById('emp-heures').value)||151.67,heuresSem:parseFloat(document.getElementById('emp-heures-sem').value)||35,fonctions,poste:fonctions.map(function(f){return f.label;}).filter(Boolean).join(', '),salaireNet:parseFloat(document.getElementById('emp-salaire-net').value)||0,salaire:parseFloat(document.getElementById('emp-salaire').value)||0,notes:document.getElementById('emp-notes').value};if(id){var idx2=DATA.employes.findIndex(function(e){return e.id===id;});if(idx2>=0){var old=DATA.employes[idx2];if((old.sortie||'')!==(emp.sortie||'')){delete old.finDecision;delete old.procSortie;delete old.procSortieDate;}DATA.employes[idx2]=Object.assign({},old,emp);}}else DATA.employes.push(emp);saveData();closeModal('modal-emp');renderSection(currentSection);showToast(id?'Employé modifié ✓':'Employé ajouté ✓');});
 document.getElementById('emp-birthdate').addEventListener('input',function(){document.getElementById('emp-age').value=calcAge(this.value);});
 document.getElementById('emp-entree').addEventListener('input',function(){document.getElementById('emp-anciennete').value=calcAnciennete(this.value);});
 document.getElementById('emp-contrat').addEventListener('change',function(){document.getElementById('emp-cdd-count-group').style.display=this.value==='CDD'?'block':'none';document.getElementById('emp-contrat-autre-group').style.display=this.value==='Autre'?'block':'none';});
@@ -2861,6 +2881,37 @@ function openAddShiftOnDay(planId, day) {
 
 
 
+
+/* ===== Fin de contrat : renouveler / sortie / procédure ===== */
+function finHist(e,o){if(!e.histContrats)e.histContrats=[];o.date=today();e.histContrats.push(o);}
+function finDone(msg){saveData();closeModal('modal-fin');renderSection(currentSection);showToast(msg);}
+function openFinContrat(id){var e=getEmp(id);if(!e)return;var t=today(),fe=finEtat(e,t);
+  document.getElementById('fin-title').textContent='Fin de contrat — '+e.prenom+' '+e.nom;
+  var lab={actif:'Contrat en cours',atraiter:'Date de fin dépassée — aucune décision enregistrée',sortie_proc:'Sortie confirmée — procédure de sortie à faire',sortie_faite:'Sortie terminée'}[fe];
+  var h='<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:14px;"><div style="font-weight:700;">'+(e.contrat||'—')+(e.sortie?' · fin le '+fmt(e.sortie):'')+'</div><div style="font-size:12px;color:var(--text2);margin-top:2px;">'+lab+'</div></div>';
+  var box='background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px;';
+  if(fe!=='sortie_faite'){
+    h+='<div style="'+box+'"><div style="font-weight:700;margin-bottom:8px;">↻ Renouveler / prolonger</div><label class="form-label">Nouvelle date de fin</label><input type="date" id="fin-newdate" class="form-input" style="margin-bottom:8px;">'
+      +(e.contrat==='CDD'?'<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:10px;"><input type="checkbox" id="fin-cdi"> Passer en CDI (supprime la date de fin)</label>':'<div style="height:6px;"></div>')
+      +'<button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="finRenouveler(\''+id+'\')">Valider le renouvellement</button></div>';}
+  if(fe==='actif'||fe==='atraiter'){
+    h+='<div style="'+box+'"><div style="font-weight:700;margin-bottom:8px;">↑ L\'employé sort</div><label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:10px;"><input type="checkbox" id="fin-proc"> Procédure de sortie déjà effectuée</label>'
+      +'<button class="btn btn-danger" style="width:100%;justify-content:center;" onclick="finSortie(\''+id+'\')">Confirmer la sortie</button></div>';}
+  if(fe==='sortie_proc'){
+    h+='<div style="'+box+'"><div style="font-weight:700;margin-bottom:8px;">✓ Procédure de sortie</div><button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="finProc(\''+id+'\')">Procédure de sortie effectuée</button></div>';}
+  if(fe==='sortie_faite'){
+    h+='<div style="font-size:13px;color:var(--text2);margin-bottom:12px;">'+(e.procSortie?'Procédure de sortie effectuée'+(e.procSortieDate?' le '+fmt(e.procSortieDate):'')+'.':'Sortie ancienne : aucune décision enregistrée.')+'</div><button class="btn btn-ghost" style="width:100%;justify-content:center;" onclick="finRouvrir(\''+id+'\')">Rouvrir la décision</button>';}
+  document.getElementById('fin-body').innerHTML=h;document.getElementById('modal-fin').classList.add('active');}
+function finRenouveler(id){var e=getEmp(id);if(!e)return;var nd=document.getElementById('fin-newdate').value;var c=document.getElementById('fin-cdi');var cdi=!!(c&&c.checked);
+  if(!cdi&&!nd){showToast('Indique la nouvelle date de fin');return;}if(!cdi&&e.sortie&&nd<=e.sortie){showToast('La nouvelle date doit être après la fin actuelle');return;}
+  finHist(e,{type:cdi?'passage CDI':'renouvellement',ancienneFin:e.sortie||'',nouvelleFin:cdi?'':nd,contrat:e.contrat});
+  if(cdi){e.contrat='CDI';e.sortie='';}else{e.sortie=nd;if(e.contrat==='CDD')e.contractCount=(parseInt(e.contractCount)||0)+1;}
+  delete e.finDecision;delete e.procSortie;delete e.procSortieDate;finDone(e.prenom+' '+e.nom+' — '+(cdi?'passage en CDI ✓':'contrat renouvelé ✓'));}
+function finSortie(id){var e=getEmp(id);if(!e)return;var p=document.getElementById('fin-proc').checked;e.finDecision='sortie';e.procSortie=p;if(p)e.procSortieDate=today();else delete e.procSortieDate;
+  finHist(e,{type:'sortie confirmée',fin:e.sortie||'',procedure:p});finDone(e.prenom+' '+e.nom+' — sortie confirmée'+(p?' ✓':' · procédure à faire'));}
+function finProc(id){var e=getEmp(id);if(!e)return;e.procSortie=true;e.procSortieDate=today();finHist(e,{type:'procédure de sortie effectuée'});finDone('Procédure de sortie effectuée ✓');}
+function finRouvrir(id){var e=getEmp(id);if(!e)return;e.finDecision='ouvert';delete e.procSortie;delete e.procSortieDate;finDone('Décision rouverte');}
+(function(){var _ome=openModalEmp;openModalEmp=function(id){_ome(id);var b=document.getElementById('emp-fin-box');if(!b)return;var e=id&&getEmp(id);if(!e||!e.sortie){b.style.display='none';b.innerHTML='';return;}var fb=finBadge(e);b.style.display='block';b.innerHTML='<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;"><span style="font-size:12px;color:var(--text2);">Fin de contrat</span><span style="background:'+fb.b+';color:'+fb.c+';border:1px solid '+fb.c+'44;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:600;">'+fb.l+'</span><span style="flex:1"></span><button type="button" class="btn btn-ghost btn-sm" onclick="closeModal(\'modal-emp\');openFinContrat(\''+id+'\')">Gérer</button></div>';};})();
 function confirmerSortie(empId){
   var emp = getEmp(empId);
   if(!emp) return;
@@ -2898,7 +2949,7 @@ function renderRecapContrats(){
   }
 
   var list=DATA.employes.slice();
-  if(statut==='actif') list=list.filter(function(e){return !e.sortie||e.sortie>=t;}); // sinon tous
+  if(statut==='actif') list=list.filter(function(e){return isActifEmp(e,t);}); // sinon tous
   if(site) list=list.filter(function(e){var s=e.sites&&e.sites.length?e.sites:[e.site];return s.indexOf(site)>=0;});
   if(contrat) list=list.filter(function(e){return e.contrat===contrat;});
   if(heures) list=list.filter(function(e){return parseFloat(e.heuresSem)===parseFloat(heures);});
@@ -2908,7 +2959,7 @@ function renderRecapContrats(){
   empty.style.display='none';
 
   grid.innerHTML=list.map(function(e){
-    var isActif=!e.sortie||e.sortie>=t;
+    var isActif=isActifEmp(e,t);
     var color=e.color||'#5dd9d3';
     var siteNames=(e.sites&&e.sites.length?e.sites:[e.site]).map(function(s){return getSiteName(s);}).join(', ');
     var contratColor=e.contrat==='CDI'?'#48d1cc':'#ffb950';
@@ -2947,7 +2998,7 @@ function renderRecapContrats(){
         +'</div>'
         +'<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;">'
           +'<span style="background:'+contratBg+';color:'+contratColor+';border:1px solid '+contratColor+'44;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700;">'+e.contrat+'</span>'
-          +'<span style="background:'+(isActif?'rgba(109,220,130,0.12)':'rgba(255,143,143,0.12)')+';color:'+(isActif?'#6ddc82':'#ff8f8f')+';border-radius:6px;padding:1px 7px;font-size:10px;font-weight:600;">'+(isActif?'Actif':'Inactif')+'</span>'
+          +'<span style="background:'+(isActif?'rgba(109,220,130,0.12)':'rgba(255,143,143,0.12)')+';color:'+(isActif?'#6ddc82':'#ff8f8f')+';border-radius:6px;padding:1px 7px;font-size:10px;font-weight:600;">'+finBadge(e,t).l+'</span>'
         +'</div>'
       +'</div>'
       +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding:8px 10px;background:'+color+'10;border-radius:8px;">'
@@ -2968,7 +3019,7 @@ function exportRecapPDF(){
   var t = today();
 
   var list = DATA.employes.slice();
-  if(statut === 'actif') list = list.filter(function(e){ return !e.sortie || e.sortie >= t; });
+  if(statut === 'actif') list = list.filter(function(e){ return isActifEmp(e,t); });
   if(site) list = list.filter(function(e){ var s=e.sites&&e.sites.length?e.sites:[e.site]; return s.indexOf(site)>=0; });
   if(contrat) list = list.filter(function(e){ return e.contrat === contrat; });
   if(heures) list = list.filter(function(e){ return parseFloat(e.heuresSem) === parseFloat(heures); });
@@ -2978,7 +3029,7 @@ function exportRecapPDF(){
   var dateStr = new Date().toLocaleDateString('fr-FR');
 
   var cards = list.map(function(e){
-    var isActif = !e.sortie || e.sortie >= t;
+    var isActif = isActifEmp(e,t);
     var color = e.color || '#5dd9d3';
     var siteNames = (e.sites&&e.sites.length?e.sites:[e.site]).map(function(s){ return getSiteName(s); }).join(', ');
     var fonctions = '';
@@ -3379,6 +3430,12 @@ function exportPlanningPDF(){
 
 
 <!-- MODAL POPUP JOUR CALENDRIER -->
+<div class="modal-overlay" id="modal-fin">
+  <div class="modal" style="max-width:480px;">
+    <div class="modal-header"><h3 id="fin-title">Fin de contrat</h3><button class="modal-close" data-close="modal-fin">✕</button></div>
+    <div class="modal-body" id="fin-body"></div>
+  </div>
+</div>
 <div class="modal-overlay" id="modal-cal-popup">
   <div class="modal" style="max-width:400px;">
     <div class="modal-header">
