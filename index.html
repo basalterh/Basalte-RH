@@ -2322,6 +2322,31 @@ function updateCreditStatus(){
     :'';
 }
 
+function joursOuvrables(s,e){
+  if(!s||!e||e<s) return 0;
+  var a=new Date(s+'T00:00:00'),b=new Date(e+'T00:00:00'),n=0,cur=new Date(a);
+  while(cur<=b){ if(cur.getDay()!==0) n++; cur.setDate(cur.getDate()+1); }
+  return n;
+}
+function congesPayesApresFiche(emp){
+  var last=DATA.pdfCongesLast||{};
+  var ref=last.refDate||today();
+  var from=addDays(ref,1);
+  var res={days:0,items:[],refDate:ref,refFromPdf:!!last.refDate};
+  var nn=function(x){return (x||'').trim().toLowerCase();};
+  (DATA.conges||[]).forEach(function(c){
+    if(c.statut!=='Approuvé'&&c.statut!=='En attente') return;
+    if(!/cong[ée]s?\s*pay/i.test(c.type||'')) return;
+    var p=getEmp(c.empId);
+    if(!p||nn(p.nom)!==nn(emp.nom)||nn(p.prenom)!==nn(emp.prenom)) return;
+    if(c.end<from) return;
+    var st=c.start>from?c.start:from;
+    var d=joursOuvrables(st,c.end);
+    if(d>0){ res.days+=d; res.items.push({from:st,to:c.end,days:d,statut:c.statut}); }
+  });
+  res.items.sort(function(a,b){return a.from.localeCompare(b.from);});
+  return res;
+}
 function renderEmpCongeList(){
   var wrap=document.getElementById('emp-conge-list');
   if(!wrap) return;
@@ -2384,18 +2409,17 @@ function renderEmpCongeList(){
     var crN2=rN2>0?'#ff8f8f':'var(--text2)';
     var st=sN1+sN;
     var cst=st>0?'var(--accent)':st<0?'#ff8f8f':'var(--text2)';
-    // Jours posés
-    var jP=0;
-    DATA.conges.forEach(function(c){
-      if(c.statut==='Approuvé'||c.statut==='En attente'){
-        var emp2=getEmp(c.empId);
-        if(emp2&&(emp2.nom||'').trim().toLowerCase()===(e.nom||'').trim().toLowerCase()
-          &&(emp2.prenom||'').trim().toLowerCase()===(e.prenom||'').trim().toLowerCase()){
-          jP+=daysBetween(c.start,c.end);
-        }
-      }
-    });
-    var sprev=st-jP;
+    // Congés payés posés (Approuvé + En attente) APRÈS la date de la dernière fiche de paie importée
+    var fut=congesPayesApresFiche(e);
+    var jP=fut.days;
+    var sprev=st+rN2-jP;
+    var tip='Solde total (année + acquisition) : '+fj(st)
+      +'\n+ Restant N-2 : '+fj(rN2)
+      +'\n− Congés payés posés après le '+fmt(fut.refDate)+(fut.refFromPdf?' (fiche de paie)':' (aujourd\'hui — aucun PDF importé)')+' : '+fj(jP)+' j (jours ouvrables lun.–sam.)';
+    fut.items.forEach(function(it){tip+='\n    • '+fmt(it.from)+' → '+fmt(it.to)+' : '+it.days+' j'+(it.statut==='En attente'?' (en attente)':'');});
+    if(!fut.items.length) tip+='\n    • aucun congé posé à venir';
+    tip+='\n= Solde prévisionnel : '+fj(sprev);
+    tip=tip.replace(/"/g,'&quot;');
     var cprev=sprev>0?'#b39ddb':sprev<0?'#ff8f8f':'var(--text2)';
     // Site normalisé
     var siteKey=e.site||'';
@@ -2429,7 +2453,7 @@ function renderEmpCongeList(){
       +'<span style="font-size:12px;text-align:center;font-weight:700;color:'+cst+';">'+fj(st)+(rN2>0?' <span style="font-size:10px;font-weight:600;color:#ff8f8f;" title="Dont reste de N-2 (expiré) : '+fj(rN2)+'">(+'+fj(rN2)+')</span>':'')+'</span>'
       +'<div style="display:flex;justify-content:center;align-items:center;"><div style="width:1px;height:16px;background:var(--border);"></div></div>'
       // Solde prévisionnel
-      +'<span style="font-size:12px;text-align:center;font-weight:700;color:'+cprev+';">'+fj(sprev)+'</span>'
+      +'<span title="'+tip+'" style="font-size:12px;text-align:center;font-weight:700;color:'+cprev+';cursor:help;">'+fj(sprev)+'</span>'
       // Actions
       +'<div style="display:flex;justify-content:flex-end;gap:3px;padding-right:2px;">'
       +'<button class="btn btn-icon" style="width:20px;height:20px;padding:0;font-size:10px;" data-ec-edit="'+e.id+'">✎</button>'
@@ -2740,6 +2764,11 @@ function openAddShiftOnDay(planId, day) {
       matched.push({emp:target,data:d});
     });
     var absents=(DATA.empConges||[]).filter(function(e){return !seenIds[e.id];}).map(function(e){return e.prenom+' '+e.nom;});
+    // Date de la fiche de paie : la plus fréquente parmi les bulletins lus
+    var cnt={}, ref='', best=0;
+    matched.concat(unmatched.map(function(d){return {data:d};})).forEach(function(m){var pe=m.data.periodEnd; if(pe){cnt[pe]=(cnt[pe]||0)+1; if(cnt[pe]>best){best=cnt[pe];ref=pe;}}});
+    var refLue=!!ref;
+    if(!ref){ var tt=today(); var dprev=new Date(parseInt(tt.slice(0,4),10),parseInt(tt.slice(5,7),10)-1,0); ref=dprev.getFullYear()+'-'+String(dprev.getMonth()+1).padStart(2,'0')+'-'+String(dprev.getDate()).padStart(2,'0'); }
     _pdfPending={matched:matched};
     function f(v){return (parseFloat(v)||0).toFixed(1);}
     function line(label,e,d,a,p,s){
@@ -2751,7 +2780,8 @@ function openAddShiftOnDay(planId, day) {
         ? 'inchangé ('+nv.map(f).join(' / ')+')'
         : f(ov[0])+' / '+f(ov[1])+' / '+f(ov[2])+' <span style="color:var(--accent);">→</span> <strong style="color:var(--text);">'+nv.map(f).join(' / ')+'</strong>')+'</div>';
     }
-    var h='<p style="font-size:12px;color:var(--text2);margin-bottom:12px;">Valeurs affichées : acquis / pris / solde. « Restant N-2 » n\'est jamais modifié par l\'import.</p>';
+    var h='<div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><label for="pdf-ref-date" style="font-size:12px;font-weight:600;">Date de la fiche de paie (fin de période)</label><input type="date" id="pdf-ref-date" class="form-input" style="width:auto;padding:4px 8px;font-size:12px;" value="'+ref+'"><span style="font-size:11px;color:'+(refLue?'var(--text2)':'#ffb950')+';flex-basis:100%;">'+(refLue?'Lue dans le PDF. Elle sert au solde prévisionnel : seuls les congés payés posés après cette date sont déduits.':'⚠ Date non lue dans le PDF : vérifie-la et corrige-la si besoin. Elle sert au solde prévisionnel (congés payés posés après cette date).')+'</span></div>'
+      +'<p style="font-size:12px;color:var(--text2);margin-bottom:12px;">Valeurs affichées : acquis / pris / solde. « Restant N-2 » n\'est jamais modifié par l\'import.</p>';
     if(matched.length){
       h+='<div style="font-weight:700;margin-bottom:6px;">✓ '+matched.length+' employé(s) à mettre à jour</div>';
       matched.forEach(function(m){
@@ -2775,7 +2805,8 @@ function openAddShiftOnDay(planId, day) {
         n++;
       });
       var t=today();
-      DATA.pdfCongesLast={date:t,month:t.slice(0,7),count:n};
+      var rd=(document.getElementById('pdf-ref-date')||{}).value||'';
+      DATA.pdfCongesLast={date:t,month:t.slice(0,7),count:n,refDate:rd};
       saveData();
       closeModal('modal-pdf-conges');
       renderEmpCongeList();updateCreditStatus();
@@ -2785,9 +2816,24 @@ function openAddShiftOnDay(planId, day) {
     document.getElementById('modal-pdf-conges').classList.add('active');
   }
 
+  // Fin de période de la fiche de paie (ex. « Période du 01/11/2026 au 30/11/2026 »)
+  function findPeriodEnd(t){
+    var D='(\\d{2})[\\/.](\\d{2})[\\/.](\\d{4})';
+    var m=t.match(new RegExp('P[ée]riode\\s*:?\\s*(?:du\\s*)?'+D+'\\s*(?:au|[-–]|à)\\s*'+D,'i'))
+        ||t.match(new RegExp('\\bdu\\s*'+D+'\\s*au\\s*'+D,'i'));
+    if(m) return m[6]+'-'+m[5]+'-'+m[4];
+    var mois=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+    var norm=t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    var moisN=mois.map(function(x){return x.normalize('NFD').replace(/[\u0300-\u036f]/g,'');});
+    var mm=norm.match(new RegExp('(?:bulletin|paie|periode|mois)[^\\n]{0,30}?('+moisN.join('|')+')\\s*(\\d{4})'));
+    if(mm){ var mi=moisN.indexOf(mm[1]); var y=parseInt(mm[2],10); var last=new Date(y,mi+1,0).getDate(); return y+'-'+String(mi+1).padStart(2,'0')+'-'+String(last).padStart(2,'0'); }
+    return '';
+  }
+
   function parseCongesText(t){
     t = t.replace(/\u00a0/g, ' ');
-    var data = { nom:'', prenom:'', acquisN:null, prisN:null, soldeN:null, acquisN1:null, prisN1:null, soldeN1:null, contrat:'' };
+    var data = { nom:'', prenom:'', acquisN:null, prisN:null, soldeN:null, acquisN1:null, prisN1:null, soldeN1:null, contrat:'', periodEnd:'' };
+    data.periodEnd = findPeriodEnd(t);
 
     // Nom / Prénom : "Mr  DEPOILLY  Rémi" — NOM tout en majuscules, Prénom commence par maj+min
     var nomM = t.match(NAME_RE);
