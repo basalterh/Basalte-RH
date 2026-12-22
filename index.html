@@ -621,14 +621,14 @@ tr:last-child td{border-bottom:none;}
             </div>
             <div style="display:flex;justify-content:center;align-items:flex-end;padding-bottom:0;"><div style="width:2px;height:46px;background:rgba(255,100,100,0.4);border-radius:2px;"></div></div>
             <div style="grid-column:5/8;height:46px;display:grid;grid-template-rows:auto 1fr;grid-template-columns:52px 52px 58px;background:rgba(255,185,80,0.1);border:1px solid rgba(255,185,80,0.35);border-radius:6px;padding:5px 2px 4px;margin-right:4px;text-align:center;box-sizing:border-box;">
-              <span id="card-n1-title" style="font-size:9px;font-weight:700;color:#ffb950;grid-column:1/-1;margin-bottom:4px;">N-1</span>
+              <span id="card-n1-title" style="font-size:9px;font-weight:700;color:#ffb950;grid-column:1/-1;margin-bottom:4px;">Congés de l'année</span>
               <span style="font-size:9px;color:var(--text2);align-self:end;">Acquis</span>
               <span style="font-size:9px;color:var(--text2);align-self:end;">Pris</span>
               <span style="font-size:9px;color:var(--text2);font-weight:700;align-self:end;">Solde</span>
             </div>
             <div style="display:flex;justify-content:center;align-items:center;"><div style="width:1px;height:30px;background:var(--border);"></div></div>
             <div style="grid-column:9/12;height:46px;display:grid;grid-template-rows:auto 1fr;grid-template-columns:52px 52px 58px;background:rgba(109,220,130,0.1);border:1px solid rgba(109,220,130,0.35);border-radius:6px;padding:5px 2px 4px;text-align:center;box-sizing:border-box;">
-              <span id="card-n-title" style="font-size:9px;font-weight:700;color:#6ddc82;grid-column:1/-1;margin-bottom:4px;">N</span>
+              <span id="card-n-title" style="font-size:9px;font-weight:700;color:#6ddc82;grid-column:1/-1;margin-bottom:4px;">Congé en cours d'acquisition</span>
               <span style="font-size:9px;color:var(--text2);align-self:end;">Acquis</span>
               <span style="font-size:9px;color:var(--text2);align-self:end;">Pris</span>
               <span style="font-size:9px;color:var(--text2);font-weight:700;align-self:end;">Solde</span>
@@ -636,7 +636,7 @@ tr:last-child td{border-bottom:none;}
             <div style="display:flex;justify-content:center;align-items:center;"><div style="width:1px;height:30px;background:var(--border);"></div></div>
             <div style="height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:6px;padding:0 4px;text-align:center;background:rgba(93,217,211,0.08);border:1px solid rgba(93,217,211,0.3);">
               <span style="font-size:9px;font-weight:700;color:var(--accent);margin-bottom:2px;">Solde total</span>
-              <span style="font-size:8px;color:var(--text2);">N-1 + N</span>
+              <span style="font-size:8px;color:var(--text2);">année + acquisition</span>
             </div>
             <div style="display:flex;justify-content:center;align-items:center;"><div style="width:1px;height:30px;background:var(--border);"></div></div>
             <div style="height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:6px;padding:0 4px;text-align:center;background:rgba(179,157,219,0.1);border:1px solid rgba(179,157,219,0.35);">
@@ -1575,8 +1575,8 @@ function renderCongesNCards(){
   var yr=new Date().getFullYear();
   var t1=document.getElementById('card-n1-title');
   var t2=document.getElementById('card-n-title');
-  if(t1) t1.textContent='N-1 — juin '+(yr-2)+' / mai '+(yr-1);
-  if(t2) t2.textContent='N — juin '+(yr-1)+' / mai '+yr;
+  if(t1) t1.textContent='Congés de l\'année';
+  if(t2) t2.textContent='Congé en cours d\'acquisition';
   // Les données sont affichées dans renderEmpCongeList — rien d'autre à faire
 }
 
