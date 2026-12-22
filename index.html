@@ -597,6 +597,7 @@ tr:last-child td{border-bottom:none;}
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
             <div class="card-title" style="margin:0;font-size:12px;">Employés et congés</div>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <select id="ec-sort" class="form-select" style="width:auto;padding:3px 8px;font-size:11px;" title="Trier la liste" onchange="_ecSort=this.value;renderEmpCongeList()"><option value="nom">Ordre alphabétique (A→Z)</option><option value="solde">Priorité : le plus de congés à poser</option></select>
               <select id="ec-filter-site" class="form-select" style="width:auto;padding:3px 8px;font-size:11px;" onchange="renderEmpCongeList()"><option value="">Tous sites</option></select>
               <select id="ec-filter-contrat" class="form-select" style="width:auto;padding:3px 8px;font-size:11px;" onchange="renderEmpCongeList()"><option value="">Tous contrats</option><option>CDI</option><option>CDD</option></select>
               <span id="pdf-last-import" style="font-size:11px;color:var(--text2);"></span>
@@ -2385,7 +2386,10 @@ function renderEmpCongeList(){
     return true;
   }).sort(function(a,b){
     if(_ecSort==='nom') return ((a.nom||'')+(a.prenom||'')).localeCompare((b.nom||'')+(b.prenom||''));
-    if(_ecSort==='solde') return ((parseFloat(b.soldeN)||0)+(parseFloat(b.soldeN1)||0))-((parseFloat(a.soldeN)||0)+(parseFloat(a.soldeN1)||0));
+    if(_ecSort==='solde'){
+      var tot=function(e){return (parseFloat(e.soldeN)||0)+(parseFloat(e.soldeN1)||0)+(parseFloat(e.restantN2)||0);};
+      return (tot(b)-tot(a)) || ((a.nom||'')+(a.prenom||'')).localeCompare((b.nom||'')+(b.prenom||''));
+    }
     if(_ecSort==='soldeN') return (parseFloat(b.soldeN)||0)-(parseFloat(a.soldeN)||0);
     return 0;
   });
