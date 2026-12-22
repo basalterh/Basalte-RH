@@ -599,11 +599,6 @@ tr:last-child td{border-bottom:none;}
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <select id="ec-filter-site" class="form-select" style="width:auto;padding:3px 8px;font-size:11px;" onchange="renderEmpCongeList()"><option value="">Tous sites</option></select>
               <select id="ec-filter-contrat" class="form-select" style="width:auto;padding:3px 8px;font-size:11px;" onchange="renderEmpCongeList()"><option value="">Tous contrats</option><option>CDI</option><option>CDD</option></select>
-              <div style="width:1px;height:16px;background:var(--border);"></div>
-              <div id="credit-status" style="font-size:11px;color:var(--text2);"></div>
-              <button onclick="crediterMois()" id="btn-crediter" style="padding:3px 9px;background:var(--surface2);border:1px solid var(--border);border-radius:7px;cursor:pointer;font-size:11px;color:var(--accent);font-family:inherit;">💳 Créditer</button>
-              <button onclick="deduireConges()" style="padding:3px 9px;background:var(--surface2);border:1px solid rgba(255,143,143,0.5);border-radius:7px;cursor:pointer;font-size:11px;color:#ff8f8f;font-family:inherit;">✂ Déduire</button>
-              <button onclick="resetCreditErreur()" style="padding:3px 9px;background:var(--surface2);border:1px solid var(--border);border-radius:7px;cursor:pointer;font-size:11px;color:var(--text2);font-family:inherit;" title="Réinitialiser le bouton Créditer">↺</button>
               <label style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;background:var(--surface2);border:1px solid var(--border);border-radius:7px;cursor:pointer;font-size:11px;color:var(--accent);" title="Importer soldes depuis PDF">📄 PDF<input type="file" id="conge-pdf-input" accept=".pdf" style="display:none;"></label>
               <button id="btn-add-empconge" style="width:24px;height:24px;border-radius:50%;background:var(--accent);color:#0a0e14;border:none;font-size:14px;cursor:pointer;font-weight:700;">+</button>
             </div>
@@ -2252,41 +2247,14 @@ function setEcSort(sort,btn){
   if(btn){btn.style.border='1px solid var(--accent)';btn.style.background='rgba(93,217,211,0.1)';btn.style.color='var(--accent)';}
   renderEmpCongeList();
 }
-function getCreditKey(){
-  var d=new Date();
-  return 'credit_'+d.getFullYear()+'_'+(d.getMonth()+1);
-}
-
 function updateCreditStatus(){
-  var key=getCreditKey();
   var d=new Date();
-  var moisNom=['Janvier','Fevrier','Mars','Avril','Mai','Juin','Juillet','Aout','Septembre','Octobre','Novembre','Decembre'];
-  var mois=moisNom[d.getMonth()]+' '+d.getFullYear();
-  var done=DATA[key];
-  var el=document.getElementById('credit-status');
-  if(!el)return;
-  var doneDeduire=DATA[getDeduireKey()];
-  var creditInfo=done?'<span style="color:#6ddc82;font-size:11px;">✓ Credite le '+fmt(done)+'</span>':'<span style="color:#ffb950;font-size:11px;">⚠ Non credite</span>';
-  var deduireInfo=doneDeduire?'<span style="color:#6ddc82;font-size:11px;margin-left:8px;">✓ Deduit le '+fmt(doneDeduire)+'</span>':'<span style="color:#ffb950;font-size:11px;margin-left:8px;">⚠ Non deduit</span>';
-  if(el) el.innerHTML=creditInfo+deduireInfo;
   // Alertes entrée en cours de mois
   var alerts=[];
   // Alertes solde à zéro (solde N-1 et N tous les deux à 0)
   var alertsZero=[];
   DATA.empConges.forEach(function(e){
     var emp=DATA.employes.find(function(em){return em.nom===e.nom&&em.prenom===e.prenom;});
-    // Alerte entrée en cours de mois
-    if(emp&&emp.entree){
-      var entreeD=new Date(emp.entree+'T00:00:00');
-      var entreeY=entreeD.getFullYear(),entreeM=entreeD.getMonth()+1;
-      var curY=d.getFullYear(),curM=d.getMonth()+1;
-      if(entreeY===curY&&entreeM===curM&&entreeD.getDate()>1){
-        alerts.push('<div style="display:flex;align-items:center;gap:6px;padding:4px 8px;background:rgba(255,185,80,0.08);border:1px solid rgba(255,185,80,0.3);border-radius:6px;">'
-          +'<span style="font-size:13px;">⚠</span>'
-          +'<span style="color:#ffb950;font-size:11px;">'+e.prenom+' '+e.nom+' — entré le '+fmt(emp.entree)+' : pas de crédit ce mois-ci</span>'
-          +'</div>');
-      }
-    }
     // Alerte solde à zéro
     var sN1=parseFloat(e.soldeN)||0;
     var sN=parseFloat(e.soldeN1)||0;
@@ -2317,102 +2285,6 @@ function updateCreditStatus(){
   if(alertEl) alertEl.innerHTML=allAlerts.length
     ?'<div style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px;">'+allAlerts.join('')+'</div>'
     :'';
-}
-
-function getDeduireKey(){
-  var d=new Date();
-  return 'deduire_'+d.getFullYear()+'_'+(d.getMonth()+1);
-}
-
-function deduireConges(){
-  var key=getDeduireKey();
-  if(DATA[key]){showToast('Deduction deja effectuee ce mois-ci le '+fmt(DATA[key]));return;}
-  var t=today();
-  // Mois precedent
-  var d=new Date();
-  var moisPrec=new Date(d.getFullYear(),d.getMonth()-1,1);
-  var debutMoisPrec=moisPrec.getFullYear()+'-'+(moisPrec.getMonth()<9?'0':'')+(moisPrec.getMonth()+1)+'-01';
-  var finMoisPrec=new Date(d.getFullYear(),d.getMonth(),0);
-  var finMoisPrecStr=finMoisPrec.getFullYear()+'-'+(finMoisPrec.getMonth()<9?'0':'')+(finMoisPrec.getMonth()+1)+'-'+String(finMoisPrec.getDate()).padStart(2,'0');
-  var totalDeduit=0;
-  DATA.empConges.forEach(function(ec){
-    // Trouver l'empId correspondant
-    var emp=DATA.employes.find(function(e){
-      return (e.nom||'').trim().toLowerCase()===(ec.nom||'').trim().toLowerCase()
-          &&(e.prenom||'').trim().toLowerCase()===(ec.prenom||'').trim().toLowerCase();
-    });
-    if(!emp) return;
-    // Congés approuvés dont la fin est dans le mois précédent
-    var joursADeduire=0;
-    DATA.conges.forEach(function(c){
-      if(c.empId!==emp.id) return;
-      if(c.statut!=='Approuvé') return;
-      // Congé terminé dans le mois précédent
-      if(c.end>=debutMoisPrec&&c.end<=finMoisPrecStr){
-        joursADeduire+=daysBetween(c.start,c.end);
-      }
-    });
-    if(joursADeduire<=0) return;
-    totalDeduit+=joursADeduire;
-    // Déduire de N-1 en priorité
-    var soldeN1=parseFloat(ec.soldeN)||0;
-    var dedN1=Math.min(joursADeduire,Math.max(0,soldeN1));
-    var dedN=joursADeduire-dedN1;
-    ec.prisN=(parseFloat(ec.prisN)||0)+dedN1;
-    ec.soldeN=(parseFloat(ec.acquisN)||0)-(parseFloat(ec.prisN)||0);
-    if(dedN>0){
-      ec.prisN1=(parseFloat(ec.prisN1)||0)+dedN;
-      ec.soldeN1=(parseFloat(ec.acquisN1)||0)-(parseFloat(ec.prisN1)||0);
-    }
-  });
-  DATA[key]=today();
-  saveData();
-  renderEmpCongeList();
-  updateCreditStatus();
-  showToast('Deduction effectuee — '+totalDeduit+' jours deduits au total',4000);
-}
-
-function crediterMois(){
-  var key=getCreditKey();
-  if(DATA[key]){
-    showToast('Ce mois a deja ete credite le '+fmt(DATA[key]));
-    return;
-  }
-  var d=new Date();
-  var curY=d.getFullYear(),curM=d.getMonth()+1;
-  var credited=0,skipped=[];
-  DATA.empConges.forEach(function(e){
-    // Vérifier si l'employé était actif ce mois-ci
-    var emp=DATA.employes.find(function(em){return em.nom===e.nom&&em.prenom===e.prenom;});
-    var skip=false;
-    if(emp&&emp.entree){
-      var entreeD=new Date(emp.entree+'T00:00:00');
-      var entreeY=entreeD.getFullYear(),entreeM=entreeD.getMonth()+1;
-      // Entré en cours de mois (pas le 1er) : pas de crédit
-      if(entreeY===curY&&entreeM===curM&&entreeD.getDate()>1) skip=true;
-      // Pas encore entré
-      if(entreeY>curY||(entreeY===curY&&entreeM>curM)) skip=true;
-    }
-    if(emp&&emp.sortie){
-      var sortieD=new Date(emp.sortie+'T00:00:00');
-      var sortieY=sortieD.getFullYear(),sortieM=sortieD.getMonth()+1;
-      // Déjà sorti avant ce mois
-      if(sortieY<curY||(sortieY===curY&&sortieM<curM)) skip=true;
-    }
-    if(skip){skipped.push(e.prenom+' '+e.nom);return;}
-    // Créditer 2,5j sur soldeN1 (congés en cours d'acquisition)
-    e.acquisN1=(parseFloat(e.acquisN1)||0)+2.5;
-    e.soldeN1=(parseFloat(e.soldeN1)||0)+2.5;
-    credited++;
-  });
-  DATA[key]=today();
-  saveData();
-  renderEmpCongeList();
-  renderCongesNCards();
-  updateCreditStatus();
-  var msg='✓ '+credited+' employe(s) credite(s) de 2,5j';
-  if(skipped.length) msg+=' | Non credites : '+skipped.join(', ');
-  showToast(msg,4000);
 }
 
 function renderEmpCongeList(){
@@ -2564,22 +2436,6 @@ function saveEmpConge(){var nom=document.getElementById('ec-nom').value.trim(),p
 function deleteEmpConge(id){if(!confirm('Supprimer ?'))return;DATA.empConges=DATA.empConges.filter(function(e){return e.id!==id;});saveData();renderEmpCongeList();}
 window._fbReady=false;window._fbDb=null;
 var _b=document.getElementById('btn-add-empconge');if(_b)_b.onclick=function(){openModalEmpConge(null);};
-function resetCreditErreur(){
-  var d=new Date();
-  var keyC='credit_'+d.getFullYear()+'_'+(d.getMonth()+1);
-  var keyD='deduire_'+d.getFullYear()+'_'+(d.getMonth()+1);
-  var reset=false;
-  if(DATA[keyC]){delete DATA[keyC];reset=true;}
-  if(DATA[keyD]){delete DATA[keyD];reset=true;}
-  if(reset){
-    saveData();
-    showToast('Boutons Credit et Deduire reinitialises pour ce mois',3000);
-    updateCreditStatus();
-  } else {
-    showToast('Rien a reinitialiser pour ce mois');
-  }
-}
-
 function appliquerCorrectionAvril2026(){
   var KEY='correction_avril_2026_done';
   if(DATA[KEY]) return; // deja applique
